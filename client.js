@@ -1,12 +1,12 @@
 /**
- * Restart control on the sidebar More row.
+ * Restart control on the sidebar footer More row.
  *
- * More is a full-width panel row and has no slot beside it. This mounts a
- * hidden sentinel from `conversation.session.header.utilities`, shrinks that
- * More row to its label, and portals the button to the row's right end. The
- * first click asks the host to restart after the configured delay. The button
- * counts down and a second click cancels. The host, not this page, owns the
- * command.
+ * The sidebar footer More/account launcher is a full-width button and has no
+ * slot beside it. This mounts a hidden sentinel, shrinks that launcher to its
+ * label width when the sidebar is expanded, and portals the restart button to
+ * the row's right end. The first click asks the host to restart after the
+ * configured delay. The button counts down and a second click cancels. The
+ * host, not this page, owns the command.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-web-restart',
@@ -47,9 +47,9 @@ window.__ModuleLoader__.load({
 .dwr-button:disabled{cursor:default;opacity:.55}
 .dwr-button svg{display:block;width:15px;height:15px}
 .dwr-live{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-/* The sidebar More row is a stretched flex item. Shrink it so the restart control can sit in the empty right end. */
-nav[class*="panelList"] > [class*="moreAnchor"]{align-self:flex-start;width:max-content;max-width:calc(100% - 44px)}
-[class*="collapsed"] nav[class*="panelList"] > [class*="moreAnchor"]{align-self:center;width:auto;max-width:none}
+/* The sidebar footer More/account launcher spans the full width. Shrink it when expanded so the restart button sits at the row's right end. */
+[class*="settingsArea"] [class*="anchor"]:has(> button[data-collapsed="false"][aria-haspopup="menu"]){width:max-content;max-width:calc(100% - 36px)}
+[class*="settingsArea"] button[data-collapsed="false"][aria-haspopup="menu"]{width:auto;max-width:100%}
 `
 
     function fill(template, params) {
@@ -86,14 +86,14 @@ nav[class*="panelList"] > [class*="moreAnchor"]{align-self:flex-start;width:max-
       }))
     }
 
-    function sidebarMore(sentinel) {
+    function sidebarFooterMore(sentinel) {
       let node = sentinel?.parentElement
       for (let depth = 0; node && depth < 16; depth += 1) {
-        const more = node.querySelector('nav[class*="panelList"] > [class*="moreAnchor"]')
-        if (more) return more
+        const trigger = node.querySelector('[class*="settingsArea"] button[aria-haspopup="menu"]')
+        if (trigger) return trigger
         node = node.parentElement
       }
-      return document.querySelector('nav[class*="panelList"] > [class*="moreAnchor"]')
+      return document.querySelector('[class*="settingsArea"] button[aria-haspopup="menu"]')
     }
 
     function RestartButton({ t }) {
@@ -132,23 +132,23 @@ nav[class*="panelList"] > [class*="moreAnchor"]{align-self:flex-start;width:max-
         if (!sentinel) return undefined
         let frame = 0
         const measure = () => {
-          const more = sidebarMore(sentinel)
-          const nav = more?.closest('nav')
-          if (!more || !nav) {
+          const trigger = sidebarFooterMore(sentinel)
+          const area = trigger?.closest('[class*="settingsArea"]')
+          if (!trigger || !area || trigger.dataset.collapsed === 'true' || trigger.closest('[class*="collapsed"]')) {
             setBox(null)
             return
           }
-          const row = more.getBoundingClientRect()
-          const rail = nav.getBoundingClientRect()
+          const row = trigger.getBoundingClientRect()
+          const rail = area.getBoundingClientRect()
           const size = 28
-          const hidden = rail.width < 120 || row.width < 1 || row.bottom <= rail.top + 1 || row.top >= rail.bottom - 1
+          const hidden = rail.width < 120 || row.width < 1 || row.height < 1
           if (hidden) {
             setBox(null)
             return
           }
           const next = {
             top: Math.round(row.top + (row.height - size) / 2),
-            left: Math.round(rail.right - size - 8),
+            left: Math.round(rail.right - size - 6),
             height: size,
           }
           setBox((prev) => (
@@ -162,16 +162,16 @@ nav[class*="panelList"] > [class*="moreAnchor"]{align-self:flex-start;width:max-
           frame = requestAnimationFrame(measure)
         }
         measure()
-        const more = sidebarMore(sentinel)
-        const nav = more?.closest('nav')
+        const trigger = sidebarFooterMore(sentinel)
+        const area = trigger?.closest('[class*="settingsArea"]')
         const observer = new MutationObserver(schedule)
         const resized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule)
-        if (nav) {
-          observer.observe(nav, { childList: true, subtree: true })
-          resized?.observe(nav)
-          if (more) resized?.observe(more)
+        if (area) {
+          observer.observe(area, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-collapsed', 'class'] })
+          resized?.observe(area)
+          if (trigger) resized?.observe(trigger)
         } else {
-          observer.observe(document.body, { childList: true })
+          observer.observe(document.body, { childList: true, subtree: true })
         }
         window.addEventListener('resize', schedule)
         document.addEventListener('scroll', schedule, true)
