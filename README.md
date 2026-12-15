@@ -2,7 +2,7 @@
 
 English · [한국어](README.ko.md)
 
-A restart button at the right of the DSH Web conversation header, after the usage meters and before More.
+A restart button immediately to the right of the conversation view More control.
 
 Click it once. The button counts down from 5 and then restarts the `dsh-web` user service. Click it again before the countdown ends to cancel. This restarts the web GUI, not the computer. The agent has no tool that can press it.
 

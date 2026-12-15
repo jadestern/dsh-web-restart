@@ -1,6 +1,6 @@
 {
   "name": "dsh-web-restart",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "Restart button at the right of the DSH conversation header. Click once to restart the web service after 5 seconds; click again to cancel.",

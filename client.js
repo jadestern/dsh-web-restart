@@ -1,14 +1,17 @@
 /**
- * Restart control at the right of the conversation header.
+ * Restart control beside the conversation-view More button.
  *
- * One icon button in `conversation.session.header.utilities`. The first click
- * asks the host to restart after the configured delay. The button counts down
- * and a second click cancels. The host, not this page, owns the command.
+ * The header has no slot next to that control, so the button mounts from
+ * `conversation.session.header.utilities` and is portaled onto the tab row,
+ * immediately to the right of More. The first click asks the host to restart
+ * after the configured delay. The button counts down and a second click
+ * cancels. The host, not this page, owns the command.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-web-restart',
   factory(require) {
     const React = require('react')
+    const ReactDOM = require('react-dom')
     const h = React.createElement
     const NS = 'webRestart'
     const API = '/api/dsh-web-restart'
@@ -33,18 +36,19 @@ window.__ModuleLoader__.load({
     }
 
     const css = `
-.dwr-button{position:relative;flex:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:28px;height:28px;margin:0;padding:0 6px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary,inherit);font:inherit;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1;cursor:pointer}
+.dwr-sentinel{display:none}
+.dwr-host{display:inline-flex;flex:none;align-items:center;margin-left:8px}
+.dwr-button{position:relative;flex:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:22px;height:22px;margin:-3px 0 0;padding:0 4px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary,inherit);font:inherit;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1;cursor:pointer}
 .dwr-button:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}
 .dwr-button:focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#5b7cfa));outline-offset:2px}
 .dwr-button[data-armed="true"]{color:var(--dsw-alias-state-warn-label,var(--dsw-alias-state-warn-primary,#e8a317));background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#e8a317) 16%,transparent)}
 .dwr-button[data-failed="true"]{color:var(--dsw-alias-state-error-label,var(--dsw-alias-state-error-primary,#e5484d))}
 .dwr-button:disabled{cursor:default;opacity:.55}
-.dwr-button svg{display:block;width:15px;height:15px}
+.dwr-button svg{display:block;width:13px;height:13px}
 .dwr-live{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-/* The view-tab More control wraps onto its own full-width row. Keep it inline at the right of the tab row. */
-div:has(> [role="tablist"][data-conversation-tabs]){flex-wrap:nowrap;align-items:center}
-[role="tablist"][data-conversation-tabs]{flex:1 1 auto;min-width:0;flex-wrap:nowrap}
-[role="tablist"][data-conversation-tabs] + *{display:inline-flex;flex:none;width:max-content;max-width:max-content;margin-left:auto;align-self:center}
+/* Keep the view-tab More control on the tab row. Tabs themselves may still wrap. */
+div:has(> [role="tablist"][data-conversation-tabs]){flex-wrap:nowrap}
+[role="tablist"][data-conversation-tabs]{flex:1 1 auto;min-width:0}
 `
 
     function fill(template, params) {
@@ -81,15 +85,29 @@ div:has(> [role="tablist"][data-conversation-tabs]){flex-wrap:nowrap;align-items
       }))
     }
 
+    function moreItem(row) {
+      const button = row.querySelector('[class*="viewsMore"]')
+      if (!button || !row.contains(button)) return null
+      let node = button
+      while (node.parentElement && node.parentElement !== row) node = node.parentElement
+      return node === row ? null : node
+    }
+
     function RestartButton({ t }) {
       const text = React.useMemo(() => translate(t), [t])
+      const sentinelRef = React.useRef(null)
+      const hostRef = React.useRef(null)
+      const [host, setHost] = React.useState(null)
       const [phase, setPhase] = React.useState('idle')
       const [restartAt, setRestartAt] = React.useState(0)
       const [delaySeconds, setDelaySeconds] = React.useState(5)
       const [now, setNow] = React.useState(() => Date.now())
       const [error, setError] = React.useState('')
+      const [live, setLive] = React.useState('')
       const phaseRef = React.useRef(phase)
+      const restartAtRef = React.useRef(0)
       phaseRef.current = phase
+      restartAtRef.current = restartAt
 
       const applyStatus = React.useCallback((data) => {
         if (!data || data.ok !== true) return
@@ -104,6 +122,63 @@ div:has(> [role="tablist"][data-conversation-tabs]){flex-wrap:nowrap;align-items
         if (phaseRef.current !== 'pending') {
           setPhase('idle')
           setError('')
+        }
+      }, [])
+
+      React.useLayoutEffect(() => {
+        const sentinel = sentinelRef.current
+        let header = sentinel?.parentElement
+        for (let depth = 0; header && depth < 8; depth += 1) {
+          if (header.querySelector('[role="tablist"][data-conversation-tabs]')) break
+          header = header.parentElement
+        }
+        if (!header) return undefined
+        let styled = null
+        const clearStyle = (node) => {
+          if (!node) return
+          node.style.marginLeft = ''
+          node.style.flex = ''
+          node.style.width = ''
+          node.style.maxWidth = ''
+        }
+        const place = () => {
+          const tablist = header.querySelector('[role="tablist"][data-conversation-tabs]')
+          const row = tablist?.parentElement
+          const more = row ? moreItem(row) : null
+          if (!row || !more) {
+            clearStyle(styled)
+            styled = null
+            hostRef.current?.remove()
+            hostRef.current = null
+            setHost(null)
+            return
+          }
+          if (styled !== more) clearStyle(styled)
+          styled = more
+          more.style.marginLeft = 'auto'
+          more.style.flex = 'none'
+          more.style.width = 'max-content'
+          more.style.maxWidth = 'max-content'
+          let slot = more.nextElementSibling
+          if (!slot || slot.dataset.dshWebRestartHost == null) {
+            slot = document.createElement('span')
+            slot.dataset.dshWebRestartHost = ''
+            slot.className = 'dwr-host'
+            more.after(slot)
+          }
+          if (hostRef.current !== slot) {
+            hostRef.current = slot
+            setHost(slot)
+          }
+        }
+        place()
+        const observer = new MutationObserver(place)
+        observer.observe(header, { childList: true, subtree: true })
+        return () => {
+          observer.disconnect()
+          clearStyle(styled)
+          hostRef.current?.remove()
+          hostRef.current = null
         }
       }, [])
 
@@ -138,6 +213,19 @@ div:has(> [role="tablist"][data-conversation-tabs]){flex-wrap:nowrap;align-items
         const timer = setInterval(() => setNow(Date.now()), 200)
         return () => clearInterval(timer)
       }, [phase])
+
+      React.useEffect(() => {
+        if (phase === 'armed') {
+          const seconds = Math.max(0, Math.ceil((restartAtRef.current - Date.now()) / 1000))
+          setLive(text('armed', { seconds }))
+          return
+        }
+        if (phase === 'error') {
+          setLive(error || text('failed'))
+          return
+        }
+        setLive('')
+      }, [phase, error, text])
 
       const remaining = phase === 'armed' ? Math.max(0, Math.ceil((restartAt - now) / 1000)) : delaySeconds
       const label = phase === 'pending'
@@ -178,7 +266,7 @@ div:has(> [role="tablist"][data-conversation-tabs]){flex-wrap:nowrap;align-items
         }
       }
 
-      return h('button', {
+      const button = h('button', {
         type: 'button',
         className: 'dwr-button',
         'data-dsh-web-restart': '',
@@ -192,7 +280,10 @@ div:has(> [role="tablist"][data-conversation-tabs]){flex-wrap:nowrap;align-items
       phase === 'armed'
         ? h('span', { 'aria-hidden': true }, String(remaining))
         : h(Icon),
-      h('span', { className: 'dwr-live', 'aria-live': 'polite' }, label))
+      h('span', { className: 'dwr-live', 'aria-live': 'polite' }, live))
+      return h(React.Fragment, null,
+        h('span', { ref: sentinelRef, className: 'dwr-sentinel' }),
+        host ? ReactDOM.createPortal(button, host) : null)
     }
 
     return {
@@ -210,8 +301,7 @@ div:has(> [role="tablist"][data-conversation-tabs]){flex-wrap:nowrap;align-items
         ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({
           name: 'conversation.session.header.utilities',
           id: 'web-restart',
-          // After usage meters (order 10) and before the header's More button,
-          // which is drawn outside this list.
+          // Mount point only. The button is portaled next to the view More control.
           order: 90,
           locale: NS,
           inject: () => ({ t: bound }),

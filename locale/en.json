@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Web restart",
-    "description": "Puts a restart button at the right of the conversation header, after the usage meters and before More. Click it to restart the DSH web service after 5 seconds; click again to cancel. The wait runs in a separate systemd user unit, so it still fires if this process stops. It restarts dsh-web only, not the machine. The agent cannot press it. Change delaySeconds (1–300) or command in the plugin config. Requires systemd --user."
+    "description": "Puts a restart button immediately to the right of the conversation view More control. Click it to restart the DSH web service after 5 seconds; click again to cancel. The wait runs in a separate systemd user unit, so it still fires if this process stops. It restarts dsh-web only, not the machine. The agent cannot press it. Change delaySeconds (1–300) or command in the plugin config. Requires systemd --user."
   },
   "idle": "Restart DSH in {seconds} seconds",
   "armed": "Restarting in {seconds} seconds. Click to cancel.",
