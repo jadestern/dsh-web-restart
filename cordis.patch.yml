@@ -1,0 +1,7 @@
+# Restart button at the right of the conversation header.
+# The wait runs outside this process; click the button again to cancel it.
+- insert:
+    - id: web-restart
+      name: dsh-web-restart
+      config:
+        delaySeconds: 5
