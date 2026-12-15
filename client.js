@@ -1,11 +1,12 @@
 /**
- * Restart control beside the conversation-view More button.
+ * Restart control on the sidebar More row.
  *
- * The header has no slot next to that control, so the button mounts from
- * `conversation.session.header.utilities` and is portaled onto the tab row,
- * immediately to the right of More. The first click asks the host to restart
- * after the configured delay. The button counts down and a second click
- * cancels. The host, not this page, owns the command.
+ * More is a full-width panel row and has no slot beside it. This mounts a
+ * hidden sentinel from `conversation.session.header.utilities`, shrinks that
+ * More row to its label, and portals the button to the row's right end. The
+ * first click asks the host to restart after the configured delay. The button
+ * counts down and a second click cancels. The host, not this page, owns the
+ * command.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-web-restart',
@@ -37,18 +38,18 @@ window.__ModuleLoader__.load({
 
     const css = `
 .dwr-sentinel{display:none}
-.dwr-host{display:inline-flex;flex:none;align-items:center;margin-left:8px}
-.dwr-button{position:relative;flex:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:22px;height:22px;margin:-3px 0 0;padding:0 4px;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary,inherit);font:inherit;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1;cursor:pointer}
+.dwr-host{display:inline-flex;align-items:center;justify-content:center;pointer-events:auto}
+.dwr-button{position:relative;flex:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:28px;height:28px;margin:0;padding:0;border:none;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary,inherit);font:inherit;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1;cursor:pointer}
 .dwr-button:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}
 .dwr-button:focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#5b7cfa));outline-offset:2px}
 .dwr-button[data-armed="true"]{color:var(--dsw-alias-state-warn-label,var(--dsw-alias-state-warn-primary,#e8a317));background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#e8a317) 16%,transparent)}
 .dwr-button[data-failed="true"]{color:var(--dsw-alias-state-error-label,var(--dsw-alias-state-error-primary,#e5484d))}
 .dwr-button:disabled{cursor:default;opacity:.55}
-.dwr-button svg{display:block;width:13px;height:13px}
+.dwr-button svg{display:block;width:15px;height:15px}
 .dwr-live{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-/* Keep the view-tab More control on the tab row. Tabs themselves may still wrap. */
-div:has(> [role="tablist"][data-conversation-tabs]){flex-wrap:nowrap}
-[role="tablist"][data-conversation-tabs]{flex:1 1 auto;min-width:0}
+/* The sidebar More row is a stretched flex item. Shrink it so the restart control can sit in the empty right end. */
+nav[class*="panelList"] > [class*="moreAnchor"]{align-self:flex-start;width:max-content;max-width:calc(100% - 44px)}
+[class*="collapsed"] nav[class*="panelList"] > [class*="moreAnchor"]{align-self:center;width:auto;max-width:none}
 `
 
     function fill(template, params) {
@@ -85,19 +86,20 @@ div:has(> [role="tablist"][data-conversation-tabs]){flex-wrap:nowrap}
       }))
     }
 
-    function moreItem(row) {
-      const button = row.querySelector('[class*="viewsMore"]')
-      if (!button || !row.contains(button)) return null
-      let node = button
-      while (node.parentElement && node.parentElement !== row) node = node.parentElement
-      return node === row ? null : node
+    function sidebarMore(sentinel) {
+      let node = sentinel?.parentElement
+      for (let depth = 0; node && depth < 16; depth += 1) {
+        const more = node.querySelector('nav[class*="panelList"] > [class*="moreAnchor"]')
+        if (more) return more
+        node = node.parentElement
+      }
+      return document.querySelector('nav[class*="panelList"] > [class*="moreAnchor"]')
     }
 
     function RestartButton({ t }) {
       const text = React.useMemo(() => translate(t), [t])
       const sentinelRef = React.useRef(null)
-      const hostRef = React.useRef(null)
-      const [host, setHost] = React.useState(null)
+      const [box, setBox] = React.useState(null)
       const [phase, setPhase] = React.useState('idle')
       const [restartAt, setRestartAt] = React.useState(0)
       const [delaySeconds, setDelaySeconds] = React.useState(5)
@@ -127,58 +129,58 @@ div:has(> [role="tablist"][data-conversation-tabs]){flex-wrap:nowrap}
 
       React.useLayoutEffect(() => {
         const sentinel = sentinelRef.current
-        let header = sentinel?.parentElement
-        for (let depth = 0; header && depth < 8; depth += 1) {
-          if (header.querySelector('[role="tablist"][data-conversation-tabs]')) break
-          header = header.parentElement
-        }
-        if (!header) return undefined
-        let styled = null
-        const clearStyle = (node) => {
-          if (!node) return
-          node.style.marginLeft = ''
-          node.style.flex = ''
-          node.style.width = ''
-          node.style.maxWidth = ''
-        }
-        const place = () => {
-          const tablist = header.querySelector('[role="tablist"][data-conversation-tabs]')
-          const row = tablist?.parentElement
-          const more = row ? moreItem(row) : null
-          if (!row || !more) {
-            clearStyle(styled)
-            styled = null
-            hostRef.current?.remove()
-            hostRef.current = null
-            setHost(null)
+        if (!sentinel) return undefined
+        let frame = 0
+        const measure = () => {
+          const more = sidebarMore(sentinel)
+          const nav = more?.closest('nav')
+          if (!more || !nav) {
+            setBox(null)
             return
           }
-          if (styled !== more) clearStyle(styled)
-          styled = more
-          more.style.marginLeft = 'auto'
-          more.style.flex = 'none'
-          more.style.width = 'max-content'
-          more.style.maxWidth = 'max-content'
-          let slot = more.nextElementSibling
-          if (!slot || slot.dataset.dshWebRestartHost == null) {
-            slot = document.createElement('span')
-            slot.dataset.dshWebRestartHost = ''
-            slot.className = 'dwr-host'
-            more.after(slot)
+          const row = more.getBoundingClientRect()
+          const rail = nav.getBoundingClientRect()
+          const size = 28
+          const hidden = rail.width < 120 || row.width < 1 || row.bottom <= rail.top + 1 || row.top >= rail.bottom - 1
+          if (hidden) {
+            setBox(null)
+            return
           }
-          if (hostRef.current !== slot) {
-            hostRef.current = slot
-            setHost(slot)
+          const next = {
+            top: Math.round(row.top + (row.height - size) / 2),
+            left: Math.round(rail.right - size - 8),
+            height: size,
           }
+          setBox((prev) => (
+            prev && prev.top === next.top && prev.left === next.left && prev.height === next.height
+              ? prev
+              : next
+          ))
         }
-        place()
-        const observer = new MutationObserver(place)
-        observer.observe(header, { childList: true, subtree: true })
+        const schedule = () => {
+          cancelAnimationFrame(frame)
+          frame = requestAnimationFrame(measure)
+        }
+        measure()
+        const more = sidebarMore(sentinel)
+        const nav = more?.closest('nav')
+        const observer = new MutationObserver(schedule)
+        const resized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule)
+        if (nav) {
+          observer.observe(nav, { childList: true, subtree: true })
+          resized?.observe(nav)
+          if (more) resized?.observe(more)
+        } else {
+          observer.observe(document.body, { childList: true })
+        }
+        window.addEventListener('resize', schedule)
+        document.addEventListener('scroll', schedule, true)
         return () => {
+          cancelAnimationFrame(frame)
           observer.disconnect()
-          clearStyle(styled)
-          hostRef.current?.remove()
-          hostRef.current = null
+          resized?.disconnect()
+          window.removeEventListener('resize', schedule)
+          document.removeEventListener('scroll', schedule, true)
         }
       }, [])
 
@@ -281,9 +283,21 @@ div:has(> [role="tablist"][data-conversation-tabs]){flex-wrap:nowrap}
         ? h('span', { 'aria-hidden': true }, String(remaining))
         : h(Icon),
       h('span', { className: 'dwr-live', 'aria-live': 'polite' }, live))
+      const placed = box
+        ? ReactDOM.createPortal(h('span', {
+          className: 'dwr-host',
+          style: {
+            position: 'fixed',
+            top: `${box.top}px`,
+            left: `${box.left}px`,
+            height: `${box.height}px`,
+            zIndex: 5,
+          },
+        }, button), document.body)
+        : null
       return h(React.Fragment, null,
         h('span', { ref: sentinelRef, className: 'dwr-sentinel' }),
-        host ? ReactDOM.createPortal(button, host) : null)
+        placed)
     }
 
     return {
@@ -301,7 +315,7 @@ div:has(> [role="tablist"][data-conversation-tabs]){flex-wrap:nowrap}
         ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({
           name: 'conversation.session.header.utilities',
           id: 'web-restart',
-          // Mount point only. The button is portaled next to the view More control.
+          // Hidden mount. The button is positioned at the right of the sidebar More row.
           order: 90,
           locale: NS,
           inject: () => ({ t: bound }),

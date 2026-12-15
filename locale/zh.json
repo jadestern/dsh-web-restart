@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "网页重启",
-    "description": "把重启按钮放在会话视图“更多”按钮的右侧。点击后 5 秒重启 DSH 网页服务，再点一次取消。等待在独立的 systemd 用户单元里进行，本进程退出后仍会执行。只重启 dsh-web，不会重启整台机器。代理无法按下此按钮。可在插件配置里修改 delaySeconds（1–300）和 command。需要 systemd --user。"
+    "description": "把重启按钮放在侧栏“更多”一行的右端，并让该行只占标签宽度。点击后 5 秒重启 DSH 网页服务，再点一次取消。等待在独立的 systemd 用户单元里进行，本进程退出后仍会执行。只重启 dsh-web，不会重启整台机器。代理无法按下此按钮。可在插件配置里修改 delaySeconds（1–300）和 command。需要 systemd --user。"
   },
   "idle": "{seconds} 秒后重启 DSH",
   "armed": "{seconds} 秒后重启。再点一次取消。",
